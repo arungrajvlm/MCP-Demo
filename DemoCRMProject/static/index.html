@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Contractor CRM</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-logo">C</div>
+        <div>
+          <h1>Contractor CRM</h1>
+          <p class="subtitle">Modular FastAPI CRM &bull; MCP-Ready REST API</p>
+        </div>
+      </div>
+
+      <nav class="module-nav" aria-label="CRM Modules">
+        <span class="nav-pill active">Contractors</span>
+        <span class="nav-pill disabled" title="Planned module">Contracts</span>
+        <span class="nav-pill disabled" title="Planned module">Timesheets</span>
+        <span class="nav-pill disabled" title="Planned module">Payroll</span>
+      </nav>
+
+      <div class="topbar-actions">
+        <a class="btn btn-secondary" href="/docs" target="_blank" rel="noopener">API Docs</a>
+        <button id="addContractorBtn" class="btn btn-primary" type="button">+ Add Contractor</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <section class="stats-grid" aria-label="Summary Statistics">
+      <article class="stat-card">
+        <span class="stat-label">Total Contractors</span>
+        <strong id="statTotal" class="stat-value">-</strong>
+      </article>
+      <article class="stat-card">
+        <span class="stat-label">Active / Available</span>
+        <strong id="statActiveAvailable" class="stat-value">-</strong>
+      </article>
+      <article class="stat-card">
+        <span class="stat-label">Avg Hourly Rate</span>
+        <strong id="statAvgRate" class="stat-value">-</strong>
+      </article>
+      <article class="stat-card">
+        <span class="stat-label">Weekly Capacity</span>
+        <strong id="statCapacity" class="stat-value">-</strong>
+      </article>
+    </section>
+
+    <section class="toolbar card" aria-label="Search and Filters">
+      <div class="search-box">
+        <input
+          id="searchInput"
+          type="search"
+          placeholder="Search by code, name, email, company, skills, or location..."
+          aria-label="Search contractors"
+        />
+      </div>
+      <div class="filter-row">
+        <select id="statusFilter" aria-label="Filter by status">
+          <option value="">All Statuses</option>
+          <option value="active">Active</option>
+          <option value="available">Available</option>
+          <option value="onboarding">Onboarding</option>
+          <option value="on_leave">On Leave</option>
+          <option value="inactive">Inactive</option>
+        </select>
+
+        <select id="specialtyFilter" aria-label="Filter by specialty">
+          <option value="">All Specialties</option>
+        </select>
+
+        <select id="taxFilter" aria-label="Filter by tax classification">
+          <option value="">All Tax Types</option>
+          <option value="1099-NEC">1099-NEC</option>
+          <option value="Corp-to-Corp">Corp-to-Corp</option>
+          <option value="W-2">W-2</option>
+          <option value="International">International</option>
+        </select>
+
+        <select id="sortSelect" aria-label="Sort contractors">
+          <option value="id:asc">Code / ID (Asc)</option>
+          <option value="id:desc">Newest ID (Desc)</option>
+          <option value="hourly_rate:desc">Rate (High to Low)</option>
+          <option value="hourly_rate:asc">Rate (Low to High)</option>
+          <option value="rating:desc">Rating (High to Low)</option>
+          <option value="first_name:asc">First Name (A-Z)</option>
+        </select>
+
+        <select id="pageSizeSelect" aria-label="Rows per page">
+          <option value="20" selected>20 / page</option>
+          <option value="50">50 / page</option>
+          <option value="100">100 / page</option>
+        </select>
+
+        <button id="resetFiltersBtn" class="btn btn-secondary" type="button">Reset</button>
+      </div>
+    </section>
+
+    <section class="card table-card">
+      <div class="table-meta">
+        <span id="resultsSummary">Loading contractors...</span>
+      </div>
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Contractor</th>
+              <th>Specialty &amp; Skills</th>
+              <th>Rate</th>
+              <th>Status</th>
+              <th>Tax</th>
+              <th>Location</th>
+              <th>Rating</th>
+              <th class="actions-col">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="contractorsTableBody">
+            <tr>
+              <td colspan="9" class="empty-state">Loading records...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pagination">
+        <button id="prevPageBtn" class="btn btn-secondary" type="button">Previous</button>
+        <span id="pageIndicator">Page 1 of 1</span>
+        <button id="nextPageBtn" class="btn btn-secondary" type="button">Next</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Create / Edit Modal -->
+  <div id="contractorModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-backdrop" data-close-modal="true"></div>
+    <div class="modal-dialog card">
+      <div class="modal-header">
+        <h2 id="modalTitle">Add Contractor</h2>
+        <button class="icon-btn" type="button" data-close-modal="true" aria-label="Close modal">&times;</button>
+      </div>
+      <form id="contractorForm">
+        <input type="hidden" id="contractorId" />
+        <div class="form-grid">
+          <label>
+            First Name *
+            <input type="text" id="firstName" required maxlength="80" />
+          </label>
+          <label>
+            Last Name *
+            <input type="text" id="lastName" required maxlength="80" />
+          </label>
+          <label>
+            Email *
+            <input type="email" id="email" required maxlength="150" />
+          </label>
+          <label>
+            Phone *
+            <input type="text" id="phone" required maxlength="40" placeholder="+1-512-555-0199" />
+          </label>
+          <label>
+            Company Name
+            <input type="text" id="companyName" maxlength="150" placeholder="Optional LLC / Vendor" />
+          </label>
+          <label>
+            Specialty *
+            <input type="text" id="specialty" required maxlength="100" placeholder="Backend Engineering" />
+          </label>
+          <label class="full-width">
+            Skills * (comma-separated)
+            <input type="text" id="skills" required maxlength="300" placeholder="Python, FastAPI, Docker, SQL" />
+          </label>
+          <label>
+            Hourly Rate (USD) *
+            <input type="number" id="hourlyRate" required min="1" max="2000" step="0.5" value="110" />
+          </label>
+          <label>
+            Availability (hrs/week) *
+            <input type="number" id="availabilityHours" required min="1" max="80" value="40" />
+          </label>
+          <label>
+            Status *
+            <select id="status" required>
+              <option value="active">Active</option>
+              <option value="available">Available</option>
+              <option value="onboarding">Onboarding</option>
+              <option value="on_leave">On Leave</option>
+              <option value="inactive">Inactive</option>
+            </select>
+          </label>
+          <label>
+            Tax Classification *
+            <select id="taxClassification" required>
+              <option value="1099-NEC">1099-NEC</option>
+              <option value="Corp-to-Corp">Corp-to-Corp</option>
+              <option value="W-2">W-2</option>
+              <option value="International">International</option>
+            </select>
+          </label>
+          <label>
+            Location *
+            <input type="text" id="location" required maxlength="120" placeholder="Austin, TX" />
+          </label>
+          <label>
+            Country *
+            <input type="text" id="country" required maxlength="60" value="USA" />
+          </label>
+          <label>
+            Rating (1.0 - 5.0) *
+            <input type="number" id="rating" required min="1" max="5" step="0.1" value="4.5" />
+          </label>
+          <label class="full-width">
+            Notes
+            <textarea id="notes" rows="3" maxlength="2000" placeholder="Optional recruiter or compliance notes"></textarea>
+          </label>
+        </div>
+
+        <p id="formError" class="form-error hidden"></p>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="true">Cancel</button>
+          <button type="submit" id="saveContractorBtn" class="btn btn-primary">Save Contractor</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

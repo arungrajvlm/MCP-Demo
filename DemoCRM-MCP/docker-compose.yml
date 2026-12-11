@@ -1,0 +1,11 @@
+services:
+  contractor-crm-mcp:
+    build: .
+    image: contractor-crm-mcp:latest
+    container_name: contractor-crm-mcp
+    environment:
+      CRM_API_URL: "http://host.docker.internal:8000"
+    stdin_open: true
+    tty: false
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

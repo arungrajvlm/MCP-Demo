@@ -1,0 +1,18 @@
+services:
+  crm-api:
+    build: .
+    container_name: contractor-crm-api
+    ports:
+      - "8000:8000"
+    environment:
+      APP_NAME: "Contractor CRM API"
+      DATABASE_URL: "sqlite:////app/data/contractor_crm.db"
+      SEED_COUNT: "1000"
+      AUTO_SEED: "true"
+    volumes:
+      - ./data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
