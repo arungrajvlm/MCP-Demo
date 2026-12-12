@@ -5,9 +5,10 @@ import json
 
 import httpx
 import pytest
+from starlette.testclient import TestClient
 
 from src.client import CRMAPIError, CRMClient
-from src.server import mcp
+from src.server import mcp, resolve_transport
 
 
 def _mock_transport(handler):
@@ -27,6 +28,28 @@ def test_registered_mcp_tools():
         "update_contractor",
         "delete_contractor",
     }
+
+
+def test_transport_resolution_and_health_route(monkeypatch):
+    monkeypatch.delenv("MCP_TRANSPORT", raising=False)
+    monkeypatch.delenv("PORT", raising=False)
+    assert resolve_transport() == "stdio"
+
+    monkeypatch.setenv("PORT", "10000")
+    assert resolve_transport() == "streamable-http"
+
+    monkeypatch.setenv("MCP_TRANSPORT", "stdio")
+    assert resolve_transport() == "stdio"
+
+    client = CRMClient(base_url="contractor-crm-api:10000")
+    assert client.base_url == "http://contractor-crm-api:10000"
+
+    app = mcp.streamable_http_app()
+    with TestClient(app) as test_client:
+        health = test_client.get("/health")
+        assert health.status_code == 200
+        assert health.json()["status"] == "ok"
+        assert health.json()["mcp_endpoint"] == "/mcp"
 
 
 def test_crm_client_requests_and_params():

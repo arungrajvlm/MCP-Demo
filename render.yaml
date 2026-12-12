@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: contractor-crm-api
+    runtime: docker
+    rootDir: DemoCRMProject
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: APP_NAME
+        value: Contractor CRM API
+      - key: SEED_COUNT
+        value: "1000"
+      - key: AUTO_SEED
+        value: "true"
+
+  - type: web
+    name: contractor-crm-mcp
+    runtime: docker
+    rootDir: DemoCRM-MCP
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: MCP_TRANSPORT
+        value: streamable-http
+      - key: MCP_STATELESS_HTTP
+        value: "true"
+      - key: CRM_API_URL
+        sync: false

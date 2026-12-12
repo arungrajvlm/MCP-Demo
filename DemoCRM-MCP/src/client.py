@@ -20,6 +20,8 @@ class CRMClient:
         transport: Optional[httpx.AsyncBaseTransport] = None,
     ) -> None:
         raw_url = base_url or os.getenv("CRM_API_URL", "http://host.docker.internal:8000")
+        if not raw_url.startswith(("http://", "https://")):
+            raw_url = f"http://{raw_url}"
         self.base_url = raw_url.rstrip("/")
         self.timeout = timeout
         self.transport = transport

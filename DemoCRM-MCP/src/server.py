@@ -1,14 +1,17 @@
-"""MCP stdio server exposing Contractor CRM tools for Claude Desktop."""
+"""MCP server exposing Contractor CRM tools over stdio (local) or streamable-http (cloud)."""
 
 import logging
+import os
 import sys
 from typing import Any, Dict, Optional
 
 from mcp.server.fastmcp import FastMCP
+from starlette.requests import Request
+from starlette.responses import JSONResponse
 
 from src.client import CRMClient
 
-# Keep stdout strictly reserved for MCP JSON-RPC frames.
+# Keep stdout strictly reserved for MCP JSON-RPC frames in stdio mode.
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
@@ -16,8 +19,54 @@ logging.basicConfig(
 )
 logger = logging.getLogger("contractor-crm-mcp")
 
-mcp = FastMCP("contractor-crm")
+
+def resolve_transport() -> str:
+    """Use explicit MCP_TRANSPORT, or auto-select streamable-http when PORT is set (e.g. Render)."""
+    explicit = os.getenv("MCP_TRANSPORT", "").strip().lower()
+    if explicit:
+        return explicit
+    return "streamable-http" if os.getenv("PORT") else "stdio"
+
+
+MCP_TRANSPORT = resolve_transport()
+MCP_HOST = os.getenv("MCP_HOST", "0.0.0.0")
+MCP_PORT = int(os.getenv("PORT", os.getenv("MCP_PORT", "8000")))
+MCP_STATELESS_HTTP = os.getenv("MCP_STATELESS_HTTP", "true").lower() in {"1", "true", "yes"}
+
+mcp = FastMCP(
+    "contractor-crm",
+    host=MCP_HOST,
+    port=MCP_PORT,
+    stateless_http=MCP_STATELESS_HTTP,
+)
 crm_client = CRMClient()
+
+
+@mcp.custom_route("/", methods=["GET"])
+async def root_info(_: Request) -> JSONResponse:
+    """Root endpoint for quick verification on cloud hosts."""
+    return JSONResponse(
+        {
+            "status": "ok",
+            "service": "contractor-crm-mcp",
+            "transport": MCP_TRANSPORT,
+            "mcp_endpoint": "/mcp",
+            "crm_api_url": crm_client.base_url,
+        }
+    )
+
+
+@mcp.custom_route("/health", methods=["GET"])
+async def health_route(_: Request) -> JSONResponse:
+    """HTTP healthcheck endpoint for Render / load balancers."""
+    return JSONResponse(
+        {
+            "status": "ok",
+            "service": "contractor-crm-mcp",
+            "transport": MCP_TRANSPORT,
+            "mcp_endpoint": "/mcp",
+        }
+    )
 
 
 @mcp.tool()
@@ -183,8 +232,16 @@ async def delete_contractor(contractor_id: int) -> Dict[str, Any]:
 
 
 def main() -> None:
-    logger.info("Starting Contractor CRM MCP server (CRM_API_URL=%s)", crm_client.base_url)
-    mcp.run(transport="stdio")
+    logger.info(
+        "Starting Contractor CRM MCP server (transport=%s, host=%s, port=%s, CRM_API_URL=%s)",
+        MCP_TRANSPORT,
+        MCP_HOST,
+        MCP_PORT,
+        crm_client.base_url,
+    )
+    if MCP_TRANSPORT not in {"stdio", "sse", "streamable-http"}:
+        raise ValueError(f"Unsupported MCP_TRANSPORT: {MCP_TRANSPORT}")
+    mcp.run(transport=MCP_TRANSPORT)  # type: ignore[arg-type]
 
 
 if __name__ == "__main__":
